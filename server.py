@@ -30,13 +30,13 @@ class H(BaseHTTPRequestHandler):
    d=json.loads(self.rfile.read(int(self.headers['Content-Length'])));a=d['action'];code=d.get('room','');pid=d.get('pid','')
    with lock:
     if a=='create':
-     code=secrets.token_hex(3).upper();pid=secrets.token_hex(12);rooms[code]={'questions':BANK.get(d.get('level'),Q),'mode':d.get('mode','solo'),'level':d.get('level','קל'),'i':-1,'end':0,'host':pid,'players':{pid:{'name':str(d['name'])[:24],'avatar':max(0,min(5,int(d.get('avatar',0)))),'hair':max(0,min(5,int(d.get('hair',0)))),'skin':max(0,min(4,int(d.get('skin',0)))),'team':1 if d.get('team')==1 else 2,'score':0,'answer':None,'done':False}}}
+     code=secrets.token_hex(3).upper();pid=secrets.token_hex(12);rooms[code]={'questions':BANK.get(d.get('level'),Q),'mode':d.get('mode','solo'),'level':d.get('level','קל'),'i':-1,'end':0,'host':pid,'players':{pid:{'name':str(d['name'])[:24],'avatar':max(0,min(5,int(d.get('avatar',0)))),'lips':max(0,min(3,int(d.get('lips',0)))),'hair':max(0,min(5,int(d.get('hair',0)))),'skin':max(0,min(4,int(d.get('skin',0)))),'team':1 if d.get('team')==1 else 2,'score':0,'answer':None,'done':False}}}
     r=rooms.get(code)
     if not r:return self.send({'error':'החדר לא נמצא'})
     advance(r)
     if a=='join':
      if r['i']!=-1:return self.send({'error':'המשחק כבר התחיל'})
-     pid=secrets.token_hex(12);r['players'][pid]={'name':str(d['name'])[:24],'avatar':max(0,min(5,int(d.get('avatar',0)))),'hair':max(0,min(5,int(d.get('hair',0)))),'skin':max(0,min(4,int(d.get('skin',0)))),'team':1 if d.get('team')==1 else 2,'score':0,'answer':None,'done':False}
+     pid=secrets.token_hex(12);r['players'][pid]={'name':str(d['name'])[:24],'avatar':max(0,min(5,int(d.get('avatar',0)))),'lips':max(0,min(3,int(d.get('lips',0)))),'hair':max(0,min(5,int(d.get('hair',0)))),'skin':max(0,min(4,int(d.get('skin',0)))),'team':1 if d.get('team')==1 else 2,'score':0,'answer':None,'done':False}
     p=r['players'].get(pid)
     if not p:return self.send({'error':'יש להצטרף לחדר'})
     if a=='start' and pid==r['host'] and r['i']==-1:r['i']=0;r['end']=time.time()+20
@@ -45,6 +45,6 @@ class H(BaseHTTPRequestHandler):
      if d.get('done'):
       p['done']=True
       if p.get('answer')==r['questions'][r['i']][3]:p['score']+=100
-    i=r['i'];self.send({'room':code,'pid':pid,'host':pid==r['host'],'mode':r['mode'],'level':r['level'],'i':i,'left':max(0,r['end']-time.time()),'q':r['questions'][i][:3] if 0<=i<16 else None,'answer':p['answer'],'done':p['done'],'players':sorted([{'name':v['name'],'avatar':v.get('avatar',0),'hair':v.get('hair',0),'skin':v.get('skin',0),'team':v.get('team',1),'score':v['score'],'done':v['done']} for v in r['players'].values()],key=lambda v:-v['score'])})
+    i=r['i'];self.send({'room':code,'pid':pid,'host':pid==r['host'],'mode':r['mode'],'level':r['level'],'i':i,'left':max(0,r['end']-time.time()),'q':r['questions'][i][:3] if 0<=i<16 else None,'answer':p['answer'],'done':p['done'],'players':sorted([{'name':v['name'],'avatar':v.get('avatar',0),'lips':v.get('lips',0),'hair':v.get('hair',0),'skin':v.get('skin',0),'team':v.get('team',1),'score':v['score'],'done':v['done']} for v in r['players'].values()],key=lambda v:-v['score'])})
   except Exception:self.send({'error':'שגיאה, נסו שוב'})
 ThreadingHTTPServer(('0.0.0.0',int(os.getenv('PORT','10000'))),H).serve_forever()
