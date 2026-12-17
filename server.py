@@ -12,6 +12,25 @@ BANK={
 'בינוני':Q[:12]+[["מתמטיקה","17 × 6",["92","102","112","96"],1],["מתמטיקה","15% מתוך 200",["15","20","30","35"],2],["היגיון","1, 4, 9, 16, ?",["25","24","32","20"],0],["מתמטיקה","144 ÷ 12",["10","11","13","12"],3]],
 'קשה':Q[:12]+[["מתמטיקה","7² + 8²",["111","113","115","121"],1],["מתמטיקה","3x + 7 = 28",["5","6","7","8"],2],["היגיון","2, 6, 12, 20, ?",["30","28","32","26"],0],["מתמטיקה","√225 + 9",["21","22","23","24"],3]],
 'מאוד קשה':Q[:12]+[["מתמטיקה","2⁸ − 3⁴",["165","175","185","195"],1],["מתמטיקה","ממוצע 12, 19, 26, 35",["21","22","23","24"],2],["היגיון","1, 1, 2, 3, 5, 8, ?",["13","11","15","16"],0],["מתמטיקה","כמה דרכים לסדר 5 עצמים שונים?",["25","60","100","120"],3]]}
+import random
+def make_questions(level):
+ rng=random.SystemRandom()
+ base=BANK[level] if level in BANK else Q
+ capitals=[('צרפת','פריז'),('איטליה','רומא'),('ספרד','מדריד'),('יוון','אתונה'),('פורטוגל','ליסבון'),('גרמניה','ברלין'),('אוסטריה','וינה'),('פולין','ורשה'),('יפן','טוקיו'),('קנדה','אוטווה'),('אוסטרליה','קנברה'),('מצרים','קהיר'),('בריטניה','לונדון'),('נורווגיה','אוסלו'),('שוודיה','סטוקהולם'),('פינלנד','הלסינקי'),('דנמרק','קופנהגן'),('אירלנד','דבלין'),('הונגריה','בודפשט'),('צ׳כיה','פראג'),('ברזיל','ברזיליה'),('ארגנטינה','בואנוס איירס'),('מקסיקו','מקסיקו סיטי'),('הודו','ניו דלהי'),('תאילנד','בנגקוק'),('דרום קוריאה','סיאול'),('סין','בייג׳ינג'),('ניו זילנד','ולינגטון'),('קניה','ניירובי'),('מרוקו','רבאט')]
+ people=[('ליאו מסי','כדורגל'),('כריסטיאנו רונאלדו','כדורגל'),('מייקל ג׳ורדן','כדורסל'),('סרינה ויליאמס','טניס'),('יוסיין בולט','אתלטיקה'),('מייקל פלפס','שחייה'),('גל גדות','משחק'),('נועה קירל','מוזיקה'),('עומר אדם','מוזיקה'),('ליאור רז','משחק'),('דני אבדיה','כדורסל'),('ערן זהבי','כדורגל'),('לינוי אשרם','התעמלות אמנותית'),('ארטיום דולגופיאט','התעמלות מכשירים'),('טיילור סוויפט','מוזיקה'),('ביונסה','מוזיקה'),('טום קרוז','משחק'),('רוג׳ר פדרר','טניס')]
+ def item(cat,q,ans,wrong):
+  opts=[ans]+rng.sample(list(dict.fromkeys(x for x in wrong if x!=ans)),3);rng.shuffle(opts);return [cat,q,opts,opts.index(ans)]
+ trivia=base[:4]+[item('טריוויה','מהי בירת '+a+'?',b,[v for _,v in capitals]) for a,b in capitals]
+ words=[('א','אריה'),('ב','ברווז'),('ג','גמל'),('ד','דוב'),('ז','זברה'),('ח','חתול'),('ט','טווס'),('י','יען'),('כ','כלב'),('נ','נמר'),('ס','סוס'),('ע','עז'),('פ','פיל'),('צ','צב'),('ק','קוף'),('ש','שועל'),('ת','תנין')]
+ city=base[4:8]+[item('ארץ עיר','איזו חיה מתחילה באות '+a+'?',b,[v for _,v in words]) for a,b in words]
+ celeb=base[8:12]+[item('מפורסמים וספורט','באיזה תחום מוכר/ת '+a+'?',b,[v for _,v in people]) for a,b in people]
+ math=base[12:16]
+ scale={'קל':1,'בינוני':2,'קשה':4,'מאוד קשה':8}.get(level,1)
+ for a in range(2,22):
+  for b in range(2,16):
+   x=a*scale;y=b;z=x*y
+   math.append(item('מתמטיקה',f'{x} × {y} = ?',str(z),[str(z+k) for k in [-y,-1,1,y,2*y] if z+k>=0]))
+ return sum([rng.sample(pool,4) for pool in [trivia,city,celeb,math]],[])
 rooms={}; lock=threading.Lock()
 def advance(r):
  if r['i']>=0 and r['i']<16 and time.time()>=r['end']:
@@ -30,7 +49,7 @@ class H(BaseHTTPRequestHandler):
    d=json.loads(self.rfile.read(int(self.headers['Content-Length'])));a=d['action'];code=d.get('room','');pid=d.get('pid','')
    with lock:
     if a=='create':
-     code=secrets.token_hex(3).upper();pid=secrets.token_hex(12);rooms[code]={'questions':BANK.get(d.get('level'),Q),'mode':d.get('mode','solo'),'level':d.get('level','קל'),'i':-1,'end':0,'host':pid,'players':{pid:{'name':str(d['name'])[:24],'avatar':max(0,min(5,int(d.get('avatar',0)))),'lips':max(0,min(3,int(d.get('lips',0)))),'hair':max(0,min(5,int(d.get('hair',0)))),'skin':max(0,min(4,int(d.get('skin',0)))),'team':1 if d.get('team')==1 else 2,'ready':False,'score':0,'answer':None,'done':False}}}
+     code=secrets.token_hex(3).upper();pid=secrets.token_hex(12);rooms[code]={'questions':make_questions(d.get('level','קל')),'practice':bool(d.get('practice')),'mode':d.get('mode','solo'),'level':d.get('level','קל'),'i':-1,'end':0,'host':pid,'players':{pid:{'name':str(d['name'])[:24],'avatar':max(0,min(5,int(d.get('avatar',0)))),'lips':max(0,min(3,int(d.get('lips',0)))),'hair':max(0,min(5,int(d.get('hair',0)))),'skin':max(0,min(4,int(d.get('skin',0)))),'team':1 if d.get('team')==1 else 2,'ready':False,'score':0,'answer':None,'done':False}}}
     r=rooms.get(code)
     if not r:return self.send({'error':'החדר לא נמצא'})
     advance(r)
@@ -43,11 +62,13 @@ class H(BaseHTTPRequestHandler):
     if a=='start' and pid==r['host'] and r['i']==-1:
      if not all(v.get('ready',False) for v in r['players'].values()):return self.send({'error':'ממתינים שכל השחקנים יהיו מוכנים'})
      r['i']=0;r['end']=time.time()+10
+    if a=='skip' and r.get('practice') and pid==r['host'] and 0<=r['i']<16:
+     r['end']=time.time();advance(r)
     if a=='answer' and 0<=r['i']<16 and d.get('i')==r['i'] and not p['done']:
      if d.get('answer') in range(4):p['answer']=d['answer']
      if d.get('done'):
       p['done']=True
       if p.get('answer')==r['questions'][r['i']][3]:p['score']+=100
-    i=r['i'];self.send({'room':code,'pid':pid,'host':pid==r['host'],'mode':r['mode'],'level':r['level'],'i':i,'left':max(0,r['end']-time.time()),'q':r['questions'][i][:3] if 0<=i<16 else None,'ready':p.get('ready',False),'allReady':all(v.get('ready',False) for v in r['players'].values()),'answer':p['answer'],'done':p['done'],'players':sorted([{'name':v['name'],'avatar':v.get('avatar',0),'lips':v.get('lips',0),'hair':v.get('hair',0),'skin':v.get('skin',0),'team':v.get('team',1),'score':v['score'],'ready':v.get('ready',False),'done':v['done']} for v in r['players'].values()],key=lambda v:-v['score'])})
+    i=r['i'];self.send({'room':code,'pid':pid,'host':pid==r['host'],'practice':r.get('practice',False),'mode':r['mode'],'level':r['level'],'i':i,'left':max(0,r['end']-time.time()),'q':r['questions'][i][:3] if 0<=i<16 else None,'ready':p.get('ready',False),'allReady':all(v.get('ready',False) for v in r['players'].values()),'answer':p['answer'],'done':p['done'],'players':sorted([{'name':v['name'],'avatar':v.get('avatar',0),'lips':v.get('lips',0),'hair':v.get('hair',0),'skin':v.get('skin',0),'team':v.get('team',1),'score':v['score'],'ready':v.get('ready',False),'done':v['done']} for v in r['players'].values()],key=lambda v:-v['score'])})
   except Exception:self.send({'error':'שגיאה, נסו שוב'})
 ThreadingHTTPServer(('0.0.0.0',int(os.getenv('PORT','10000'))),H).serve_forever()
