@@ -30,12 +30,20 @@ def make_questions(level):
   for b in range(2,16):
    x=a*scale;y=b;z=x*y
    math.append(item('מתמטיקה',f'{x} × {y} = ?',str(z),[str(z+k) for k in [-y,-1,1,y,2*y] if z+k>=0]))
- return sum([rng.sample(pool,4) for pool in [trivia,city,celeb,math]],[])
+ return rng.sample(trivia,4)+[['ארץ עיר','האות: '+l,FIELDS,None] for l in rng.sample(list(CITY),4)]+rng.sample(celeb,4)+rng.sample(math,4)
+CITY=json.loads("{\"א\":[[\"איטליה\",\"אוסטריה\",\"אוסטרליה\",\"ארגנטינה\",\"אירלנד\",\"איסלנד\",\"אוקראינה\"],[\"אשדוד\",\"אשקלון\",\"אילת\",\"אור עקיבא\",\"אתונה\"],[\"אריה\",\"ארנב\",\"אוגר\",\"אייל\"],[\"אורן\",\"אלון\",\"אקליפטוס\",\"אבטיח\"],[\"ארון\",\"אבן\",\"אגרטל\",\"אופניים\"],[\"אורי\",\"אדם\",\"איתי\",\"אלון\"],[\"אור\",\"איילת\",\"אפרת\",\"אנה\"],[\"אופה\",\"אדריכל\",\"אחות\",\"אמן\"]],\"ב\":[[\"ברזיל\",\"בלגיה\",\"בולגריה\",\"בחריין\"],[\"בת ים\",\"באר שבע\",\"ברלין\",\"בוסטון\"],[\"ברווז\",\"בונה\",\"בואש\"],[\"בננה\",\"ברוש\",\"בצל\"],[\"בקבוק\",\"בית\",\"בגד\"],[\"בן\",\"ברק\",\"בועז\"],[\"בת אל\",\"בר\",\"בלה\"],[\"בנאי\",\"בלש\",\"בנקאי\"]],\"ג\":[[\"גרמניה\",\"גאורגיה\",\"גאנה\",\"גואטמלה\"],[\"גבעתיים\",\"גדרה\",\"גלזגו\"],[\"גמל\",\"גירית\",\"ג׳ירפה\"],[\"גפן\",\"גזר\",\"גרניום\"],[\"גיטרה\",\"גלגל\",\"גביע\"],[\"גיא\",\"גל\",\"גיל\"],[\"גל\",\"גילי\",\"גאיה\"],[\"גנן\",\"גרפיקאי\",\"גאולוג\"]],\"ד\":[[\"דנמרק\",\"דומיניקה\"],[\"דימונה\",\"דבלין\",\"דובאי\"],[\"דוב\",\"דולפין\",\"דג\"],[\"דקל\",\"דובדבן\",\"דליה\"],[\"דלת\",\"דגל\",\"דלי\"],[\"דוד\",\"דן\",\"דניאל\"],[\"דנה\",\"דפנה\",\"דניאלה\"],[\"דייג\",\"דייל\",\"דוגמן\"]],\"מ\":[[\"מצרים\",\"מרוקו\",\"מקסיקו\",\"מלטה\"],[\"מודיעין\",\"מדריד\",\"מילאנו\"],[\"ממותה\",\"מדוזה\",\"מכרסם\"],[\"מנגו\",\"מלון\",\"מנטה\"],[\"מיטה\",\"מזלג\",\"מחשב\"],[\"משה\",\"מאור\",\"מיכאל\"],[\"מיכל\",\"מיה\",\"מאיה\"],[\"מורה\",\"מהנדס\",\"מנהל\"]],\"ש\":[[\"שוודיה\",\"שוויץ\",\"שווייץ\"],[\"שדרות\",\"שיקגו\",\"שכם\"],[\"שועל\",\"שבלול\",\"שימפנזה\"],[\"שקד\",\"שושנה\",\"שיבולת שועל\"],[\"שולחן\",\"שעון\",\"שטיח\"],[\"שי\",\"שחר\",\"שלומי\"],[\"שירה\",\"שני\",\"שרון\"],[\"שוטר\",\"שחקן\",\"שף\"]],\"ק\":[[\"קנדה\",\"קניה\",\"קובה\",\"קפריסין\"],[\"קריית גת\",\"קהיר\",\"קופנהגן\"],[\"קוף\",\"קרנף\",\"קיפוד\"],[\"קקטוס\",\"קיווי\",\"קנה\"],[\"כיסא\",\"קערה\",\"קלמר\",\"קופסה\"],[\"קובי\",\"קאי\"],[\"קורל\",\"קרן\"],[\"קצב\",\"קופאי\",\"קונדיטור\"]],\"ס\":[[\"ספרד\",\"סין\",\"סינגפור\",\"סרביה\"],[\"סיאול\",\"סכנין\",\"סידני\"],[\"סוס\",\"סנאי\",\"סרטן\"],[\"סביון\",\"סלק\",\"סחלב\"],[\"ספר\",\"ספה\",\"סיר\"],[\"סער\",\"סהר\",\"סמי\"],[\"סיון\",\"ספיר\",\"סופי\"],[\"ספר\",\"סופר\",\"סנדלר\"]]}")
+FIELDS=['ארץ','עיר','חי','צומח','דומם','ילד','ילדה','מקצוע']
+def points(q,a):
+ if q[0]=='ארץ עיר':
+  if not isinstance(a,list):return 0
+  letter=q[1][-1]
+  return sum(12.5 for i,v in enumerate(a[:8]) if isinstance(v,str) and v.strip() in CITY[letter][i] and v.strip().startswith(letter))
+ return 100 if a==q[3] else 0
 rooms={}; lock=threading.Lock()
 def advance(r):
  if r['i']>=0 and r['i']<16 and time.time()>=r['end']:
   for p in r['players'].values():
-   if p.get('answer')==r['questions'][r['i']][3] and not p['done']:p['score']+=100
+   if not p['done']:p['score']+=points(r['questions'][r['i']],p.get('answer'))
    p['answer']=None;p['done']=False
   r['i']+=1;r['end']+=10 if r['i']<4 else 20
   if r['i']<16:advance(r)
@@ -65,10 +73,11 @@ class H(BaseHTTPRequestHandler):
     if a=='skip' and r.get('practice') and pid==r['host'] and 0<=r['i']<16:
      r['end']=time.time();advance(r)
     if a=='answer' and 0<=r['i']<16 and d.get('i')==r['i'] and not p['done']:
-     if d.get('answer') in range(4):p['answer']=d['answer']
+     if r['questions'][r['i']][0]=='ארץ עיר' and isinstance(d.get('answer'),list):p['answer']=[str(v)[:80] for v in d['answer'][:8]]
+     elif d.get('answer') in range(4):p['answer']=d['answer']
      if d.get('done'):
       p['done']=True
-      if p.get('answer')==r['questions'][r['i']][3]:p['score']+=100
+      p['score']+=points(r['questions'][r['i']],p.get('answer'))
     i=r['i'];self.send({'room':code,'pid':pid,'host':pid==r['host'],'practice':r.get('practice',False),'mode':r['mode'],'level':r['level'],'i':i,'left':max(0,r['end']-time.time()),'q':r['questions'][i][:3] if 0<=i<16 else None,'ready':p.get('ready',False),'allReady':all(v.get('ready',False) for v in r['players'].values()),'answer':p['answer'],'done':p['done'],'players':sorted([{'name':v['name'],'avatar':v.get('avatar',0),'lips':v.get('lips',0),'hair':v.get('hair',0),'skin':v.get('skin',0),'team':v.get('team',1),'score':v['score'],'ready':v.get('ready',False),'done':v['done']} for v in r['players'].values()],key=lambda v:-v['score'])})
   except Exception:self.send({'error':'שגיאה, נסו שוב'})
 ThreadingHTTPServer(('0.0.0.0',int(os.getenv('PORT','10000'))),H).serve_forever()
