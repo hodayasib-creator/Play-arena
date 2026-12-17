@@ -13,6 +13,21 @@ BANK={
 'קשה':Q[:12]+[["מתמטיקה","7² + 8²",["111","113","115","121"],1],["מתמטיקה","3x + 7 = 28",["5","6","7","8"],2],["היגיון","2, 6, 12, 20, ?",["30","28","32","26"],0],["מתמטיקה","√225 + 9",["21","22","23","24"],3]],
 'מאוד קשה':Q[:12]+[["מתמטיקה","2⁸ − 3⁴",["165","175","185","195"],1],["מתמטיקה","ממוצע 12, 19, 26, 35",["21","22","23","24"],2],["היגיון","1, 1, 2, 3, 5, 8, ?",["13","11","15","16"],0],["מתמטיקה","כמה דרכים לסדר 5 עצמים שונים?",["25","60","100","120"],3]]}
 import random
+import hashlib
+from urllib.parse import quote
+PHOTO_BANK=json.loads("[[\"מפורסמים\",\"גל גדות\",\"Gal Gadot (43759226631).jpg\",640,\"Gage Skidmore\",\"by-sa/2.0\"],[\"מפורסמים\",\"נועה קירל\",\"1 Noa Kirel.jpg\",400,\"Tal Abudi\",\"by-sa/3.0\"],[\"מפורסמים\",\"טיילור סוויפט\",\"Taylor Swift 2013.jpg\",0,\"Georges Biard\",\"by-sa/3.0\"],[\"מפורסמים\",\"ליאו מסי\",\"Lionel Messi 2018.jpg\",0,\"Екатерина Лаут / soccer.ru\",\"by-sa/3.0\"],[\"מפורסמים\",\"ליאור רז\",\"Lior Raz 1.jpg\",500,\"Ofer Hajayov\",\"by-sa/3.0\"],[\"מדינות\",\"צרפת\",\"Eiffel Tower Paris.jpg\",0,\"Adam Andrzejewski\",\"by/3.0\"],[\"מדינות\",\"מצרים\",\"Giza-pyramids.JPG\",0,\"Robster1983\",\"zero/1.0\"],[\"מדינות\",\"איטליה\",\"Colosseum Rome .jpg\",0,\"Michael LoCascio\",\"by-sa/3.0\"],[\"מדינות\",\"הודו\",\"Taj Mahal 01.JPG\",0,\"Prakrit25\",\"by-sa/3.0\"],[\"מדינות\",\"אוסטרליה\",\"SydneyOperaHouse.jpg\",0,\"Bjarte Sorensen\",\"by-sa/3.0\"]]")
+def visual_questions(rng):
+ result=[]
+ for category in ['מפורסמים','מדינות']:
+  pool=[x for x in PHOTO_BANK if x[0]==category]
+  for cat,answer,name,width,author,license in rng.sample(pool,2):
+   name=name.replace(' ','_'); h=hashlib.md5(name.encode()).hexdigest(); path=h[0]+'/'+h[:2]+'/'+quote(name,safe=''); original='https://upload.wikimedia.org/wikipedia/commons/'+path
+   thumb='https://upload.wikimedia.org/wikipedia/commons/thumb/'+path+'/'+str(width)+'px-'+quote(name,safe='') if width else original
+   opts=[answer]+rng.sample([x[1] for x in pool if x[1]!=answer],3);rng.shuffle(opts)
+   credit={'url':'https://commons.wikimedia.org/wiki/File:'+quote(name,safe=''),'author':author,'license':'https://creativecommons.org/'+('publicdomain/' if license.startswith('zero') else 'licenses/')+license+'/','title':name.replace('_',' ')}
+   result.append([cat,'מי בתמונה?' if cat=='מפורסמים' else 'באיזו מדינה צולמה התמונה?',opts,opts.index(answer),{'src':thumb,'fallback':original,'blur':cat=='מפורסמים','credit':credit}])
+ rng.shuffle(result)
+ return result
 def make_questions(level):
  rng=random.SystemRandom()
  base=BANK[level] if level in BANK else Q
@@ -30,7 +45,7 @@ def make_questions(level):
   for b in range(2,16):
    x=a*scale;y=b;z=x*y
    math.append(item('מתמטיקה',f'{x} × {y} = ?',str(z),[str(z+k) for k in [-y,-1,1,y,2*y] if z+k>=0]))
- return rng.sample(trivia,4)+[['ארץ עיר','האות: '+l,FIELDS,None] for l in rng.sample(list(CITY),4)]+rng.sample(celeb,4)+rng.sample(math,4)
+ return rng.sample(trivia,4)+[['ארץ עיר','האות: '+l,FIELDS,None] for l in rng.sample(list(CITY),4)]+visual_questions(rng)+rng.sample(math,4)
 CITY=json.loads("{\"א\":[[\"איטליה\",\"אוסטריה\",\"אוסטרליה\",\"ארגנטינה\",\"אירלנד\",\"איסלנד\",\"אוקראינה\"],[\"אשדוד\",\"אשקלון\",\"אילת\",\"אור עקיבא\",\"אתונה\"],[\"אריה\",\"ארנב\",\"אוגר\",\"אייל\"],[\"אורן\",\"אלון\",\"אקליפטוס\",\"אבטיח\"],[\"ארון\",\"אבן\",\"אגרטל\",\"אופניים\"],[\"אורי\",\"אדם\",\"איתי\",\"אלון\"],[\"אור\",\"איילת\",\"אפרת\",\"אנה\"],[\"אופה\",\"אדריכל\",\"אחות\",\"אמן\"]],\"ב\":[[\"ברזיל\",\"בלגיה\",\"בולגריה\",\"בחריין\"],[\"בת ים\",\"באר שבע\",\"ברלין\",\"בוסטון\"],[\"ברווז\",\"בונה\",\"בואש\"],[\"בננה\",\"ברוש\",\"בצל\"],[\"בקבוק\",\"בית\",\"בגד\"],[\"בן\",\"ברק\",\"בועז\"],[\"בת אל\",\"בר\",\"בלה\"],[\"בנאי\",\"בלש\",\"בנקאי\"]],\"ג\":[[\"גרמניה\",\"גאורגיה\",\"גאנה\",\"גואטמלה\"],[\"גבעתיים\",\"גדרה\",\"גלזגו\"],[\"גמל\",\"גירית\",\"ג׳ירפה\"],[\"גפן\",\"גזר\",\"גרניום\"],[\"גיטרה\",\"גלגל\",\"גביע\"],[\"גיא\",\"גל\",\"גיל\"],[\"גל\",\"גילי\",\"גאיה\"],[\"גנן\",\"גרפיקאי\",\"גאולוג\"]],\"ד\":[[\"דנמרק\",\"דומיניקה\"],[\"דימונה\",\"דבלין\",\"דובאי\"],[\"דוב\",\"דולפין\",\"דג\"],[\"דקל\",\"דובדבן\",\"דליה\"],[\"דלת\",\"דגל\",\"דלי\"],[\"דוד\",\"דן\",\"דניאל\"],[\"דנה\",\"דפנה\",\"דניאלה\"],[\"דייג\",\"דייל\",\"דוגמן\"]],\"מ\":[[\"מצרים\",\"מרוקו\",\"מקסיקו\",\"מלטה\"],[\"מודיעין\",\"מדריד\",\"מילאנו\"],[\"ממותה\",\"מדוזה\",\"מכרסם\"],[\"מנגו\",\"מלון\",\"מנטה\"],[\"מיטה\",\"מזלג\",\"מחשב\"],[\"משה\",\"מאור\",\"מיכאל\"],[\"מיכל\",\"מיה\",\"מאיה\"],[\"מורה\",\"מהנדס\",\"מנהל\"]],\"ש\":[[\"שוודיה\",\"שוויץ\",\"שווייץ\"],[\"שדרות\",\"שיקגו\",\"שכם\"],[\"שועל\",\"שבלול\",\"שימפנזה\"],[\"שקד\",\"שושנה\",\"שיבולת שועל\"],[\"שולחן\",\"שעון\",\"שטיח\"],[\"שי\",\"שחר\",\"שלומי\"],[\"שירה\",\"שני\",\"שרון\"],[\"שוטר\",\"שחקן\",\"שף\"]],\"ק\":[[\"קנדה\",\"קניה\",\"קובה\",\"קפריסין\"],[\"קריית גת\",\"קהיר\",\"קופנהגן\"],[\"קוף\",\"קרנף\",\"קיפוד\"],[\"קקטוס\",\"קיווי\",\"קנה\"],[\"כיסא\",\"קערה\",\"קלמר\",\"קופסה\"],[\"קובי\",\"קאי\"],[\"קורל\",\"קרן\"],[\"קצב\",\"קופאי\",\"קונדיטור\"]],\"ס\":[[\"ספרד\",\"סין\",\"סינגפור\",\"סרביה\"],[\"סיאול\",\"סכנין\",\"סידני\"],[\"סוס\",\"סנאי\",\"סרטן\"],[\"סביון\",\"סלק\",\"סחלב\"],[\"ספר\",\"ספה\",\"סיר\"],[\"סער\",\"סהר\",\"סמי\"],[\"סיון\",\"ספיר\",\"סופי\"],[\"ספר\",\"סופר\",\"סנדלר\"]]}")
 FIELDS=['ארץ','עיר','חי','צומח','דומם','ילד','ילדה','מקצוע']
 def points(q,a):
@@ -78,6 +93,6 @@ class H(BaseHTTPRequestHandler):
      if d.get('done'):
       p['done']=True
       p['score']+=points(r['questions'][r['i']],p.get('answer'))
-    i=r['i'];self.send({'room':code,'pid':pid,'host':pid==r['host'],'practice':r.get('practice',False),'mode':r['mode'],'level':r['level'],'i':i,'left':max(0,r['end']-time.time()),'q':r['questions'][i][:3] if 0<=i<16 else None,'ready':p.get('ready',False),'allReady':all(v.get('ready',False) for v in r['players'].values()),'answer':p['answer'],'done':p['done'],'players':sorted([{'name':v['name'],'avatar':v.get('avatar',0),'lips':v.get('lips',0),'hair':v.get('hair',0),'skin':v.get('skin',0),'team':v.get('team',1),'score':v['score'],'ready':v.get('ready',False),'done':v['done']} for v in r['players'].values()],key=lambda v:-v['score'])})
+    i=r['i'];self.send({'room':code,'pid':pid,'host':pid==r['host'],'practice':r.get('practice',False),'mode':r['mode'],'level':r['level'],'i':i,'left':max(0,r['end']-time.time()),'q':r['questions'][i][:3] if 0<=i<16 else None,'image':{k:v for k,v in r['questions'][i][4].items() if k!='credit'} if 0<=i<16 and len(r['questions'][i])>4 else None,'credits':[q[4]['credit'] for q in r['questions'] if len(q)>4] if i>=16 else [],'ready':p.get('ready',False),'allReady':all(v.get('ready',False) for v in r['players'].values()),'answer':p['answer'],'done':p['done'],'players':sorted([{'name':v['name'],'avatar':v.get('avatar',0),'lips':v.get('lips',0),'hair':v.get('hair',0),'skin':v.get('skin',0),'team':v.get('team',1),'score':v['score'],'ready':v.get('ready',False),'done':v['done']} for v in r['players'].values()],key=lambda v:-v['score'])})
   except Exception:self.send({'error':'שגיאה, נסו שוב'})
 ThreadingHTTPServer(('0.0.0.0',int(os.getenv('PORT','10000'))),H).serve_forever()
