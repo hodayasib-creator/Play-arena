@@ -18,7 +18,7 @@ def advance(r):
   for p in r['players'].values():
    if p.get('answer')==r['questions'][r['i']][3] and not p['done']:p['score']+=100
    p['answer']=None;p['done']=False
-  r['i']+=1;r['end']+=20
+  r['i']+=1;r['end']+=10 if r['i']<4 else 20
   if r['i']<16:advance(r)
 class H(BaseHTTPRequestHandler):
  def send(self,obj):
@@ -30,21 +30,24 @@ class H(BaseHTTPRequestHandler):
    d=json.loads(self.rfile.read(int(self.headers['Content-Length'])));a=d['action'];code=d.get('room','');pid=d.get('pid','')
    with lock:
     if a=='create':
-     code=secrets.token_hex(3).upper();pid=secrets.token_hex(12);rooms[code]={'questions':BANK.get(d.get('level'),Q),'mode':d.get('mode','solo'),'level':d.get('level','קל'),'i':-1,'end':0,'host':pid,'players':{pid:{'name':str(d['name'])[:24],'avatar':max(0,min(5,int(d.get('avatar',0)))),'lips':max(0,min(3,int(d.get('lips',0)))),'hair':max(0,min(5,int(d.get('hair',0)))),'skin':max(0,min(4,int(d.get('skin',0)))),'team':1 if d.get('team')==1 else 2,'score':0,'answer':None,'done':False}}}
+     code=secrets.token_hex(3).upper();pid=secrets.token_hex(12);rooms[code]={'questions':BANK.get(d.get('level'),Q),'mode':d.get('mode','solo'),'level':d.get('level','קל'),'i':-1,'end':0,'host':pid,'players':{pid:{'name':str(d['name'])[:24],'avatar':max(0,min(5,int(d.get('avatar',0)))),'lips':max(0,min(3,int(d.get('lips',0)))),'hair':max(0,min(5,int(d.get('hair',0)))),'skin':max(0,min(4,int(d.get('skin',0)))),'team':1 if d.get('team')==1 else 2,'ready':False,'score':0,'answer':None,'done':False}}}
     r=rooms.get(code)
     if not r:return self.send({'error':'החדר לא נמצא'})
     advance(r)
     if a=='join':
      if r['i']!=-1:return self.send({'error':'המשחק כבר התחיל'})
-     pid=secrets.token_hex(12);r['players'][pid]={'name':str(d['name'])[:24],'avatar':max(0,min(5,int(d.get('avatar',0)))),'lips':max(0,min(3,int(d.get('lips',0)))),'hair':max(0,min(5,int(d.get('hair',0)))),'skin':max(0,min(4,int(d.get('skin',0)))),'team':1 if d.get('team')==1 else 2,'score':0,'answer':None,'done':False}
+     pid=secrets.token_hex(12);r['players'][pid]={'name':str(d['name'])[:24],'avatar':max(0,min(5,int(d.get('avatar',0)))),'lips':max(0,min(3,int(d.get('lips',0)))),'hair':max(0,min(5,int(d.get('hair',0)))),'skin':max(0,min(4,int(d.get('skin',0)))),'team':1 if d.get('team')==1 else 2,'ready':False,'score':0,'answer':None,'done':False}
     p=r['players'].get(pid)
     if not p:return self.send({'error':'יש להצטרף לחדר'})
-    if a=='start' and pid==r['host'] and r['i']==-1:r['i']=0;r['end']=time.time()+20
+    if a=='ready' and r['i']==-1:p['ready']=bool(d.get('ready'))
+    if a=='start' and pid==r['host'] and r['i']==-1:
+     if not all(v.get('ready',False) for v in r['players'].values()):return self.send({'error':'ממתינים שכל השחקנים יהיו מוכנים'})
+     r['i']=0;r['end']=time.time()+10
     if a=='answer' and 0<=r['i']<16 and d.get('i')==r['i'] and not p['done']:
      if d.get('answer') in range(4):p['answer']=d['answer']
      if d.get('done'):
       p['done']=True
       if p.get('answer')==r['questions'][r['i']][3]:p['score']+=100
-    i=r['i'];self.send({'room':code,'pid':pid,'host':pid==r['host'],'mode':r['mode'],'level':r['level'],'i':i,'left':max(0,r['end']-time.time()),'q':r['questions'][i][:3] if 0<=i<16 else None,'answer':p['answer'],'done':p['done'],'players':sorted([{'name':v['name'],'avatar':v.get('avatar',0),'lips':v.get('lips',0),'hair':v.get('hair',0),'skin':v.get('skin',0),'team':v.get('team',1),'score':v['score'],'done':v['done']} for v in r['players'].values()],key=lambda v:-v['score'])})
+    i=r['i'];self.send({'room':code,'pid':pid,'host':pid==r['host'],'mode':r['mode'],'level':r['level'],'i':i,'left':max(0,r['end']-time.time()),'q':r['questions'][i][:3] if 0<=i<16 else None,'ready':p.get('ready',False),'allReady':all(v.get('ready',False) for v in r['players'].values()),'answer':p['answer'],'done':p['done'],'players':sorted([{'name':v['name'],'avatar':v.get('avatar',0),'lips':v.get('lips',0),'hair':v.get('hair',0),'skin':v.get('skin',0),'team':v.get('team',1),'score':v['score'],'ready':v.get('ready',False),'done':v['done']} for v in r['players'].values()],key=lambda v:-v['score'])})
   except Exception:self.send({'error':'שגיאה, נסו שוב'})
 ThreadingHTTPServer(('0.0.0.0',int(os.getenv('PORT','10000'))),H).serve_forever()
