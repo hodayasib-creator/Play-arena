@@ -162,6 +162,10 @@ def score_round(r):
 rooms={};lock=threading.Lock()
 def advance(r):
  if r['i']<0 or r['i']>=len(r['questions']):return
+ if r['phase']=='intro':
+  if time.time()>=r['end']:
+   r['phase']='play';r['end']=time.time()+duration(r['questions'][r['i']])
+  return
  if r['phase']=='play' and (time.time()>=r['end'] or all(p['done'] for p in r['players'].values())):score_round(r)
  elif r['phase']=='review' and time.time()>=r['end']:
   r['i']+=1
@@ -195,7 +199,7 @@ class H(BaseHTTPRequestHandler):
     if a=='ready' and r['i']==-1:p['ready']=bool(d.get('ready'))
     if a=='start' and pid==r['host'] and r['i']==-1:
      if not all(v['ready'] for v in r['players'].values()):return self.send({'error':'ממתינים שכל השחקנים יהיו מוכנים'})
-     r['i']=0;r['phase']='play';r['end']=time.time()+duration(r['questions'][0])
+     r['i']=0;r['phase']='intro';r['end']=time.time()+3.5
     i=r['i'];total=len(r['questions']);q=r['questions'][i] if 0<=i<total else None
     if a=='answer' and q and r['phase']=='play' and d.get('i')==i and not p['done']:
      v=d.get('answer');cat=q[0]
@@ -219,7 +223,7 @@ class H(BaseHTTPRequestHandler):
     if q and r['phase']=='review':
      answer=q[3] if q[0] in TEXT_GAMES or q[0]=='לינגו' else q[2][q[3]] if q[0]!='ארץ עיר' else None
      review={'answer':answer,**(p.get('result') or {})}
-    self.send({'room':code,'pid':pid,'host':pid==r['host'],'practice':False,'game':r['game'],'mode':r['mode'],'level':r['level'],'i':i,'total':total,'phase':r['phase'],'duration':duration(q) if q else 0,'left':max(0,r['end']-time.time()),'q':q[:3] if q else None,'image':{k:v for k,v in q[4].items() if k!='credit'} if q and len(q)>4 else None,'credits':[q[4]['credit'] for q in r['questions'] if len(q)>4] if i>=total else [],'review':review,'ready':p['ready'],'allReady':all(v['ready'] for v in r['players'].values()),'answer':p['answer'],'done':p['done'],'players':sorted([{k:v[k] for k in ['name','avatar','lips','hair','skin','style','team','score','ready','done']} for v in r['players'].values()],key=lambda v:-v['score'])})
+    self.send({'room':code,'pid':pid,'host':pid==r['host'],'practice':False,'game':r['game'],'mode':r['mode'],'level':r['level'],'i':i,'total':total,'phase':r['phase'],'duration':duration(q) if q else 0,'left':max(0,r['end']-time.time()),'q':q[:3] if q and r['phase']!='intro' else None,'image':{k:v for k,v in q[4].items() if k!='credit'} if q and len(q)>4 and r['phase']!='intro' else None,'credits':[q[4]['credit'] for q in r['questions'] if len(q)>4] if i>=total else [],'review':review,'ready':p['ready'],'allReady':all(v['ready'] for v in r['players'].values()),'answer':p['answer'],'done':p['done'],'players':sorted([{k:v[k] for k in ['name','avatar','lips','hair','skin','style','team','score','ready','done']} for v in r['players'].values()],key=lambda v:-v['score'])})
   except Exception as e:
    print(repr(e),flush=True);self.send({'error':'שגיאה, נסו שוב'})
 if __name__=='__main__':
