@@ -175,7 +175,13 @@ def score_round(r):
    pts=100 if is_correct(q,a) else 0
    if q[0]=='לינגו' and pts:pts=max(20,120-20*len(a))
    p['result']={'points':pts,'correct':bool(pts)}
-  p['score']+=pts;p['done']=True
+  full=all(c>0 for c in p['result']['cells']) if q[0]=='ארץ עיר' else pts>0
+  p['streak']=p.get('streak',0)+1 if full else 0
+  p['bestStreak']=max(p.get('bestStreak',0),p['streak'])
+  p['correctRounds']=p.get('correctRounds',0)+int(full)
+  bonus=25 if full and p['streak']%3==0 and r['mode']!='duel' else 0
+  p['result'].update(bonus=bonus,streak=p['streak'])
+  p['score']+=pts+bonus;p['done']=True
  if r['mode']=='duel':
   r['roundWinner']=None
   eligible=[p for p in players if p['result']['points']>0]
@@ -185,7 +191,7 @@ def score_round(r):
    top=eligible[0]
    if len(eligible)==1 or (top['result']['points'],top.get('submitted') or float('inf'))!=(eligible[1]['result']['points'],eligible[1].get('submitted') or float('inf')):
     top['wins']=top.get('wins',0)+1;r['roundWinner']=top['team']
- r['phase']='review';r['end']=time.time()+6
+ r['phase']='review';r['end']=time.time()+5
 rooms={};lock=threading.Lock()
 def advance(r):
  if r['i']<0 or r['i']>=len(r['questions']):return
@@ -203,7 +209,7 @@ def player(d):
  def clamp(k,m):
   try:return max(0,min(m,int(d.get(k,0))))
   except:return 0
- return {'name':str(d.get('name',''))[:24].strip() or 'שחקן','avatar':clamp('avatar',3),'hair':clamp('hair',5),'skin':clamp('skin',4),'lips':clamp('lips',3),'style':clamp('style',5),'team':1 if d.get('team')==1 else 2,'ready':False,'score':0,'answer':None,'done':False,'result':None,'attempts':[],'wins':0,'submitted':None}
+ return {'name':str(d.get('name',''))[:24].strip() or 'שחקן','avatar':clamp('avatar',3),'hair':clamp('hair',5),'skin':clamp('skin',4),'lips':clamp('lips',3),'style':clamp('style',5),'team':1 if d.get('team')==1 else 2,'ready':False,'score':0,'answer':None,'done':False,'result':None,'attempts':[],'wins':0,'submitted':None,'streak':0,'bestStreak':0,'correctRounds':0}
 class H(BaseHTTPRequestHandler):
  def send(self,obj):
   b=json.dumps(obj,ensure_ascii=False).encode();self.send_response(200);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b)
@@ -216,7 +222,7 @@ class H(BaseHTTPRequestHandler):
     if a=='create':
      code=secrets.token_hex(3).upper();pid=secrets.token_hex(12);game=d.get('game','מעורב');level=d.get('level','קל');mode=d.get('mode','solo');mode=mode if mode in ('solo','teams','duel') else 'solo';host=player(d)
      if mode=='duel':host['team']=1
-     rooms[code]={'questions':duel_questions(level,game) if mode=='duel' else make_game(level,game),'game':game,'mode':mode,'level':level,'i':-1,'phase':'lobby','end':0,'host':pid,'players':{pid:host}}
+     rooms[code]={'questions':duel_questions(level,game) if mode=='duel' else make_game(level,game),'game':game,'mode':mode,'level':level,'i':-1,'phase':'lobby','end':0,'match':1,'host':pid,'players':{pid:host}}
     r=rooms.get(code)
     if not r:return self.send({'error':'החדר לא נמצא'})
     advance(r)
@@ -227,13 +233,17 @@ class H(BaseHTTPRequestHandler):
      if r['mode']=='duel':r['players'][pid]['team']=2
     p=r['players'].get(pid)
     if not p:return self.send({'error':'יש להצטרף לחדר'})
+    if a=='rematch' and pid==r['host'] and r['phase']=='finish':
+     r['questions']=duel_questions(r['level'],r['game']) if r['mode']=='duel' else make_game(r['level'],r['game'])
+     r.update(i=-1,phase='lobby',end=0,roundWinner=None,match=r.get('match',1)+1)
+     for v in r['players'].values():v.update(ready=False,score=0,answer=None,done=False,result=None,attempts=[],wins=0,submitted=None,streak=0,bestStreak=0,correctRounds=0)
     if a=='ready' and r['i']==-1:p['ready']=bool(d.get('ready'))
     if a=='start' and pid==r['host'] and r['i']==-1:
      if r['mode']=='duel' and len(r['players'])!=2:return self.send({'error':'צריך שני שחקנים כדי להתחיל ראש בראש'})
      if not all(v['ready'] for v in r['players'].values()):return self.send({'error':'ממתינים שכל השחקנים יהיו מוכנים'})
      r['i']=0;r['phase']='intro';r['end']=time.time()+3.5
     i=r['i'];total=len(r['questions']);q=r['questions'][i] if 0<=i<total else None
-    if a=='answer' and q and r['phase']=='play' and d.get('i')==i and not p['done']:
+    if a=='answer' and q and r['phase']=='play' and d.get('i')==i and d.get('match',r.get('match',1))==r.get('match',1) and not p['done']:
      v=d.get('answer');cat=q[0]
      if r['mode']=='duel' and duel_text(q):
       if d.get('done') and isinstance(v,str) and v.strip():
@@ -261,7 +271,7 @@ class H(BaseHTTPRequestHandler):
     if q and r['phase']=='review':
      answer=q[3] if duel_text(q) or q[0]=='לינגו' else q[2][q[3]] if q[0]!='ארץ עיר' else None
      review={'answer':answer,**(p.get('result') or {})}
-    self.send({'room':code,'pid':pid,'host':pid==r['host'],'practice':False,'game':r['game'],'mode':r['mode'],'level':r['level'],'i':i,'total':total,'phase':r['phase'],'duration':duration(q) if q else 0,'left':max(0,r['end']-time.time()),'q':q[:3] if q and r['phase']!='intro' else None,'image':{k:v for k,v in q[4].items() if k!='credit'} if q and len(q)>4 and r['phase']!='intro' else None,'credits':[q[4]['credit'] for q in r['questions'] if len(q)>4] if i>=total else [],'review':review,'duel':duel_state(r,pid,q),'ready':p['ready'],'allReady':all(v['ready'] for v in r['players'].values()) and (r['mode']!='duel' or len(r['players'])==2),'answer':p['answer'],'done':p['done'],'players':sorted([{k:v[k] for k in ['name','avatar','lips','hair','skin','style','team','score','ready','done']} for v in r['players'].values()],key=lambda v:-v['score'])})
+    self.send({'room':code,'pid':pid,'host':pid==r['host'],'practice':False,'game':r['game'],'mode':r['mode'],'level':r['level'],'i':i,'total':total,'phase':r['phase'],'match':r.get('match',1),'stats':{k:p.get(k,0) for k in ['streak','bestStreak','correctRounds']},'duration':duration(q) if q else 0,'left':max(0,r['end']-time.time()),'q':q[:3] if q and r['phase']!='intro' else None,'image':{k:v for k,v in q[4].items() if k!='credit'} if q and len(q)>4 and r['phase']!='intro' else None,'credits':[q[4]['credit'] for q in r['questions'] if len(q)>4] if i>=total else [],'review':review,'duel':duel_state(r,pid,q),'ready':p['ready'],'allReady':all(v['ready'] for v in r['players'].values()) and (r['mode']!='duel' or len(r['players'])==2),'answer':p['answer'],'done':p['done'],'players':sorted([{k:v[k] for k in ['name','avatar','lips','hair','skin','style','team','score','ready','done']} for v in r['players'].values()],key=lambda v:-v['score'])})
   except Exception as e:
    print(repr(e),flush=True);self.send({'error':'שגיאה, נסו שוב'})
 if __name__=='__main__':
